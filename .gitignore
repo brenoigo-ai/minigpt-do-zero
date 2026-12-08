@@ -5,3 +5,4 @@ __pycache__/
 *.pth
 outputs/
 .pytest_cache/
+data/*.txt
