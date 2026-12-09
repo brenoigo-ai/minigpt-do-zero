@@ -1,6 +1,6 @@
 # Matemática da Atenção Causal — Do Caderno ao PyTorch
 
-Este documento conecta a formulação matricial da atenção vista nas anotações do minicurso **"Construindo um MiniGPT do Zero"** (Prof. Dr. Hendrick Maia — Semana Tecnológica do PIT) diretamente à implementação vetorizada em [`src/model.py`](../src/model.py) e à verificação numérica de gradientes em [`tests/test_model.py`](../tests/test_model.py).
+Este documento conecta a formulação matricial da atenção vista nas anotações do minicurso **"Construindo um MiniGPT do Zero"** (Prof. Dr. Hendrick Maia — 1ª Semana Tecnológica do PIT / PIT LAB) diretamente à implementação vetorizada em [`src/model.py`](../src/model.py) e à verificação numérica de gradientes em [`tests/test_model.py`](../tests/test_model.py).
 
 ---
 
@@ -37,30 +37,30 @@ y = weights @ v
 
 ### Exemplo numérico: atenção uniforme ($W_Q = W_K = W_V = I$) vs. cabeça especializada
 
-Considere um espaço semântico didático em $\mathbb{R}^2$ ($d_k = 2$, $\sqrt{2} \approx 1{,}4142$) onde o eixo 1 representa **finanças** e o eixo 2 representa **espaço físico**:
+Considere um espaço semântico didático em $\mathbb{R}^2$ ($d_k = 2$, $\sqrt{2} \approx 1{,}4142$) onde o eixo 1 representa **finanças** e o eixo 2 representa **espaço físico** (usando `;` para separar coordenadas):
 
-- `"credito"` $= [1{,}0,\ 0{,}0]^T$
-- `"praca"` $= [0{,}0,\ 1{,}0]^T$
-- `"banco"` (estático, ambíguo) e tokens neutros (`"o"`, `"saiu"`, `"no"`, `"na"`, `"ha"`, `"um"`) $= [0{,}5,\ 0{,}5]^T$
+- `"credito"` $= [1{,}0;\ 0{,}0]^T$
+- `"praca"` $= [0{,}0;\ 1{,}0]^T$
+- `"banco"` (estático, ambíguo) e tokens neutros (`"o"`, `"saiu"`, `"no"`, `"na"`, `"ha"`, `"um"`) $= [0{,}5;\ 0{,}5]^T$
 
 Avaliando a última posição ($t = 4$, token `"banco"`) na **Frase A** (`["o", "credito", "saiu", "no", "banco"]`):
 
 1. **Sem especialização ($W_Q = W_K = W_V = I$):**
    Todos os produtos internos valem $q_{\text{banco}}^T k_j = 0{,}5$, gerando escores idênticos $0{,}5 / \sqrt{2} \approx 0{,}3536$. Após o `softmax`:
 
-   $$\alpha_{\text{uniforme}} = [0{,}2000,\ 0{,}2000,\ 0{,}2000,\ 0{,}2000,\ 0{,}2000]$$
+   $$\alpha_{\text{uniforme}} = [0{,}2000;\ 0{,}2000;\ 0{,}2000;\ 0{,}2000;\ 0{,}2000]$$
 
-   A representação resultante de `"banco"` é $[0{,}6000,\ 0{,}4000]^T$ — atenção diluída igualmente nos 5 tokens.
+   A representação resultante de `"banco"` é $[0{,}6000;\ 0{,}4000]^T$ — atenção diluída igualmente nos 5 tokens.
 
 2. **Com cabeça especializada no eixo financeiro ($W_Q = \begin{pmatrix} 6 & 0 \\ 0 & 0 \end{pmatrix}$, $W_K = W_V = I$):**
-   Agora $q_{\text{banco}} = W_Q x_{\text{banco}} = [3{,}0,\ 0{,}0]^T$. Os escores escalados sobem para $[1{,}0607,\ 2{,}1213,\ 1{,}0607,\ 1{,}0607,\ 1{,}0607]$ e o `softmax` concentra peso em `"credito"`:
+   Agora $q_{\text{banco}} = W_Q x_{\text{banco}} = [3{,}0;\ 0{,}0]^T$. Os escores escalados sobem para $[1{,}0607;\ 2{,}1213;\ 1{,}0607;\ 1{,}0607;\ 1{,}0607]$ e o `softmax` concentra peso em `"credito"`:
 
-   $$\alpha_{\text{fin}} = [0{,}1452,\ \mathbf{0{,}4193},\ 0{,}1452,\ 0{,}1452,\ 0{,}1452]$$
+   $$\alpha_{\text{fin}} = [0{,}1452;\ \mathbf{0{,}4193};\ 0{,}1452;\ 0{,}1452;\ 0{,}1452]$$
 
-   O vetor contextual de `"banco"` migra para **$[0{,}7097,\ 0{,}2903]^T$** (puxado para o eixo financeiro).
+   O vetor contextual de `"banco"` migra para **$[0{,}7097;\ 0{,}2903]^T$** (puxado para o eixo financeiro).
 
 3. **Mesmo mecanismo na Frase B (`["na", "praca", "ha", "um", "banco"]`):**
-   Com uma cabeça voltada ao eixo físico ($W_Q = \begin{pmatrix} 0 & 0 \\ 0 & 6 \end{pmatrix}$), o peso salta para **`41,93%`** em `"praca"` e o vetor de `"banco"` migra para **$[0{,}2903,\ 0{,}7097]^T$**.
+   Com uma cabeça voltada ao eixo físico ($W_Q = \begin{pmatrix} 0 & 0 \\ 0 & 6 \end{pmatrix}$), o peso salta para **`41,93%`** em `"praca"` e o vetor de `"banco"` migra para **$[0{,}2903;\ 0{,}7097]^T$**.
 
 Em modelos reais com múltiplas cabeças (`n_head = 4`), cada cabeça aprende matrizes $(W_Q^{(h)}, W_K^{(h)}, W_V^{(h)})$ distintas para capturar relações complementares — comportamento visível em [`docs/assets/mapa_atencao_didatico.png`](assets/mapa_atencao_didatico.png).
 
@@ -78,7 +78,7 @@ Para impedir vazamento de tokens futuros ($j > i$), os escores acima da diagonal
 
 $$e^{-\infty} = 0 \implies \alpha_{i,j} = 0 \quad \forall\, j > i$$
 
-Assim, cada linha continua somando $1$ estritamente sobre o passado ($0 \le j \le i$). Essa invariante é validada automaticamente em `test_mascara_causal_nao_vaza_futuro` e `test_captura_mapas_de_atencao_causal`.
+Assim, cada linha continua somando $1$ estritamente sobre o passado ($0 \le j \le i$). Essa invariante é verificada automaticamente em `test_mascara_causal_nao_vaza_futuro` e `test_captura_mapas_de_atencao_causal`.
 
 ---
 
@@ -93,4 +93,4 @@ A verificação cobre coordenadas em três blocos críticos do grafo computacion
 - `blocks[0].attn.qkv.weight` (projeção QKV, escala $1/\sqrt{d_k}$, máscara causal e `softmax`);
 - `blocks[0].mlp.fc1.weight` (Pre-LayerNorm, GELU e conexão residual).
 
-A divergência máxima observada entre o gradiente analítico e o numérico fica na casa de $10^{-10}$ (tolerância do teste: `abs_tol=1e-6`, `rel_tol=1e-5`), confirmando a integridade da retropropagação ponta a ponta.
+O teste valida a concordância entre o gradiente analítico e o numérico dentro das tolerâncias `abs_tol=1e-6` e `rel_tol=1e-5`, confirmando a integridade da retropropagação ponta a ponta.
