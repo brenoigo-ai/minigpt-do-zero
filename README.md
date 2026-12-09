@@ -76,7 +76,7 @@ Em ~158 mil parâmetros e janela curta ($T=64$), o modelo aprende estrutura de d
 
 ![Mapas de Atenção Causal](docs/assets/mapa_atencao_didatico.png)
 
-## Como Executar e Reproduzir Exatamente os Experimentos
+## Como Executar e Reproduzir os Experimentos
 
 ```bash
 python -m venv .venv
@@ -93,7 +93,7 @@ python -m src.train --saida outputs/exp2_didatico_lr3e4_cos --passos 1000 --lr 3
 python -m src.train --saida outputs/exp3_didatico_lr3e3_cos --passos 1000 --lr 3e-3 --agendador cosseno --warmup 100 --eval-intervalo 100 --eval-lotes 20 --prompt-mapa "o banco aprovou o cr"
 
 # Baixar Tiny Shakespeare e reproduzir Exp 4
-curl -L [https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt](https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt) -o data/tinyshakespeare.txt
+curl -L https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt -o data/tinyshakespeare.txt
 python -m src.train --arquivo data/tinyshakespeare.txt --saida outputs/exp4_shakespeare --passos 2000 --n-embd 64 --n-head 4 --n-layer 3 --dropout 0.1 --lr 3e-3 --warmup 150 --eval-intervalo 200 --eval-lotes 25 --prompt-mapa "First Citizen: Be"
 
 # Gerar texto a partir do melhor checkpoint
