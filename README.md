@@ -10,19 +10,23 @@ O projeto nasceu a partir do minicurso **"Construindo um MiniGPT do Zero"** (Pro
 - **Blocos Pre-LayerNorm + GELU:** normalização antes da atenção e do MLP (expansão $4\times$), preservando o fluxo de gradientes nas conexões residuais.
 - **Weight Tying e inicialização estilo GPT-2:** compartilhamento de pesos entre `token_emb` e `lm_head` e escala $0{,}02 / \sqrt{2L}$ nas projeções residuais (`c_proj`).
 - **Otimização controlada (`src/train.py`):** `AdamW` com grupos separados (sem *weight decay* em vieses e `LayerNorm`), *warmup* linear, agendador por cosseno (ou fixo para controle), *gradient clipping* (`1.0`) e avaliação média em múltiplos lotes.
-- **Testes automatizados (`tests/`):** 12 testes em `pytest` verificando ida e volta do tokenizador, *shapes*, *weight tying*, **ausência de vazamento causal do futuro**, captura dos mapas de atenção e pipeline completo de treino + geração.
+- **Testes automatizados (`tests/`):** 13 testes em `pytest` verificando ida e volta do tokenizador, *shapes*, *weight tying*, **ausência de vazamento causal do futuro**, captura dos mapas de atenção, pipeline completo de treino + geração e verificação numérica de gradientes por diferenças finitas (*gradient check*).
+
+> **Fundamentação matemática:** veja [`docs/matematica_atencao.md`](docs/matematica_atencao.md) para a derivação passo a passo de $E_t + P_t$, $\text{Hom}(q,k)=q^T k$, preservação de variância em $1/\sqrt{d_k}$, máscara causal e *gradient check*.
 
 ## Estrutura do Projeto
 
 ```text
 minigpt-do-zero/
-├── docs/assets/          # Gráficos de perda e mapas de atenção gerados nos experimentos
+├── docs/
+│   ├── matematica_atencao.md  # Derivação matricial da atenção, exemplo do "banco" e gradient check
+│   └── assets/                # Gráficos de perda e mapas de atenção gerados nos experimentos
 ├── src/
-│   ├── tokenizer.py      # Tokenizador por caractere determinístico com persistência JSON
-│   ├── model.py          # GPTConfig, CausalSelfAttention, TransformerBlock e MiniGPT
-│   ├── train.py          # Treino via CLI, controle de LR, checkpointing e gráficos
-│   └── generate.py       # Geração autorregressiva via CLI (guloso, temperatura e top-k)
-└── tests/                # 12 testes unitários e de integração (pytest)
+│   ├── tokenizer.py           # Tokenizador por caractere determinístico com persistência JSON
+│   ├── model.py               # GPTConfig, CausalSelfAttention, TransformerBlock e MiniGPT
+│   ├── train.py               # Treino via CLI, controle de LR, checkpointing e gráficos
+│   └── generate.py            # Geração autorregressiva via CLI (guloso, temperatura e top-k)
+└── tests/                     # 13 testes unitários e de integração (pytest)
 ```
 
 ## Resultados Experimentais (e Leitura Crítica)
@@ -80,14 +84,14 @@ python -m venv .venv
 # Linux/macOS: source .venv/bin/activate
 pip install torch numpy matplotlib pytest
 
-# Rodar a suíte de 12 testes
+# Rodar a suíte de 13 testes
 python -m pytest -v
 
 # Treinar no corpus didático
 python -m src.train --saida outputs/run_didatico --passos 1000 --lr 3e-3
 
 # Baixar Tiny Shakespeare e treinar em texto real
-curl -L https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt -o data/tinyshakespeare.txt
+curl -L [https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt](https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt) -o data/tinyshakespeare.txt
 python -m src.train --arquivo data/tinyshakespeare.txt --saida outputs/run_shakespeare --passos 2000 --n-layer 3
 
 # Gerar texto a partir do melhor checkpoint

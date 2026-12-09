@@ -1,3 +1,4 @@
+import math
 import pytest
 import torch
 
@@ -93,3 +94,58 @@ def test_generate_guloso_e_top_k_alem_do_block_size() -> None:
     # Amostragem com temperatura e top-k
     out_sample = model.generate(prompt, max_new_tokens=10, temperature=0.8, top_k=5)
     assert out_sample.shape == (1, 14)
+
+def test_gradient_check_diferencas_finitas() -> None:
+    torch.manual_seed(7)
+    cfg = GPTConfig(
+        vocab_size=8,
+        block_size=6,
+        n_embd=8,
+        n_head=2,
+        n_layer=1,
+        dropout=0.0,
+    )
+    model = MiniGPT(cfg).double()
+    model.eval()
+
+    x = torch.tensor([[1, 2, 3, 4]])
+    y = torch.tensor([[2, 3, 4, 5]])
+
+    _, loss = model(x, y)
+    assert loss is not None
+    loss.backward()
+
+    eps = 1e-6
+    parametros_alvo = [
+        model.token_emb.weight,
+        model.blocks[0].attn.qkv.weight,
+        model.blocks[0].mlp.fc1.weight,
+    ]
+
+    for param in parametros_alvo:
+        assert param.grad is not None
+        grad_analitico = param.grad.detach().clone().view(-1)
+        flat = param.data.view(-1)
+        indices = torch.linspace(0, flat.numel() - 1, steps=4).long()
+
+        for idx in indices.tolist():
+            valor_orig = flat[idx].item()
+
+            flat[idx] = valor_orig + eps
+            with torch.no_grad():
+                _, loss_plus = model(x, y)
+
+            flat[idx] = valor_orig - eps
+            with torch.no_grad():
+                _, loss_minus = model(x, y)
+
+            flat[idx] = valor_orig
+            assert loss_plus is not None and loss_minus is not None
+
+            grad_num = (loss_plus.item() - loss_minus.item()) / (2.0 * eps)
+            assert math.isclose(
+                grad_analitico[idx].item(),
+                grad_num,
+                rel_tol=1e-5,
+                abs_tol=1e-6,
+            )
